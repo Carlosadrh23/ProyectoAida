@@ -2,10 +2,10 @@
 
 class conexionController {
 
-    private $host = 'localhost';
-    private $dbname = 'homeaway';
-    private $username = 'root';
-    private $password = '';
+    private $host     = 'sql103.infinityfree.com';
+    private $dbname   = 'if0_43545952_homeaway';
+    private $username = 'if0_43545952';
+    private $password = 'XXX';   
     private $conexion;
 
     public function __construct() {
@@ -15,16 +15,23 @@ class conexionController {
             $this->conexion = new PDO(
                 "mysql:host={$this->host};dbname={$this->dbname};charset=utf8mb4",
                 $this->username,
-                $this->password
+                $this->password,
+                [
+                    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+                ]
             );
 
-            $this->conexion->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-            $this->conexion->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
 
-        } catch(PDOException $e) {
+            error_log('Error conexión BD: ' . $e->getMessage());
 
-            die("Error conexión BD: " . $e->getMessage());
-
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'success' => false,
+                'message' => 'Error de conexión a la base de datos'
+            ]);
+            exit;
         }
     }
 

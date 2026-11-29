@@ -4,11 +4,15 @@ session_start();
 
 header('Content-Type: application/json; charset=utf-8');
 
+// ==========================================
+// DATOS DE CONEXIÓN (InfinityFree)
+// Cambia TU_CONTRASEÑA y XXX por los tuyos
+// ==========================================
 $conexion = new mysqli(
-    "localhost",
-    "root",
-    "",
-    "homeaway"
+    "sql103.infinityfree.com",
+    "if0_43545952",
+    "TU_CONTRASEÑA",
+    "if0_43545952_XXX"
 );
 
 if ($conexion->connect_error) {
@@ -21,7 +25,7 @@ if ($conexion->connect_error) {
     exit;
 }
 
-$conexion->set_charset("utf8");
+$conexion->set_charset("utf8mb4");
 
 // ==========================================
 // POST -> CREAR VALORACIÓN
@@ -38,16 +42,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $usuarioId = $_SESSION['user_id'];
+    $usuarioId = intval($_SESSION['user_id']);
 
     $data = json_decode(
         file_get_contents('php://input'),
         true
     );
 
-    $propiedadId = intval($data['propiedad_id']);
-    $puntuacion = intval($data['puntuacion']);
-    $comentario = trim($data['comentario']);
+    $propiedadId = intval($data['propiedad_id'] ?? 0);
+
+    // Acepta "puntuacion" o "rating" (el JS de la página usa "rating")
+    $puntuacion = intval($data['puntuacion'] ?? $data['rating'] ?? 0);
+
+    // Escapar el comentario para que las comillas no rompan la consulta
+    $comentario = $conexion->real_escape_string(
+        trim($data['comentario'] ?? '')
+    );
 
     if($puntuacion < 1 || $puntuacion > 5){
 
@@ -66,9 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 comentario
             )
             VALUES(
-                '$usuarioId',
-                '$propiedadId',
-                '$puntuacion',
+                $usuarioId,
+                $propiedadId,
+                $puntuacion,
                 '$comentario'
             )";
 
@@ -95,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ==========================================
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
-    $propiedadId = intval($_GET['propiedad_id']);
+    $propiedadId = intval($_GET['propiedad_id'] ?? 0);
 
     $sql = "SELECT
                 v.*,
@@ -103,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             FROM valoraciones v
             INNER JOIN usuarios u
             ON v.usuario_id = u.id
-            WHERE propiedad_id = $propiedadId
+            WHERE v.propiedad_id = $propiedadId
             ORDER BY v.id DESC";
 
     $resultado = $conexion->query($sql);
@@ -114,17 +124,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $total = 0;
     $suma = 0;
 
-    while($fila = $resultado->fetch_assoc()) {
+    if ($resultado) {
 
-        $valoraciones[] = [
-            'usuario' => $fila['nombre'],
-            'puntuacion' => $fila['puntuacion'],
-            'comentario' => $fila['comentario'],
-            'fecha' => $fila['fecha']
-        ];
+        while($fila = $resultado->fetch_assoc()) {
 
-        $suma += $fila['puntuacion'];
-        $total++;
+            $valoraciones[] = [
+                'usuario'    => $fila['nombre'],
+                'puntuacion' => $fila['puntuacion'],
+                'rating'     => $fila['puntuacion'], // alias para el JS de la página
+                'comentario' => $fila['comentario'],
+                'fecha'      => $fila['fecha']
+            ];
+
+            $suma += $fila['puntuacion'];
+            $total++;
+        }
     }
 
     if($total > 0){

@@ -3,8 +3,15 @@ session_start();
 
 header('Content-Type: application/json; charset=utf-8');
 
-// CONEXIÓN LOCAL XAMPP
-$conexion = new mysqli("localhost", "root", "", "homeaway");
+mysqli_report(MYSQLI_REPORT_OFF);
+
+// CONEXIÓN
+$conexion = new mysqli(
+    "sql103.infinityfree.com",
+    "if0_43545952",
+    "jxA2k5gAq2",
+    "if0_43545952_homeaway"
+);
 
 if ($conexion->connect_error) {
     echo json_encode([
@@ -146,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         echo json_encode([
             'success' => false,
-            'message' => $conexion->error
+            'message' => $conexion->error . ' | usuario_id en sesión: ' . var_export($usuarioId, true)
         ]);
     }
 

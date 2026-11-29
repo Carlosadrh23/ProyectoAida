@@ -1,4 +1,4 @@
-const API_URL = '/homeaway/Airbnb/app/AuthController.php';
+const API_URL = '../app/AuthController.php?i=1';
 
 // =======================================================================
 //                           REGISTRO
@@ -53,7 +53,7 @@ function inicializarRegistro() {
 
                 alert('Registro exitoso');
 
-                window.location.href = '/homeaway/Airbnb/views/index.php';
+                window.location.href = 'Index.php';
 
             } else {
 
@@ -114,7 +114,7 @@ function inicializarLogin() {
 
                 alert('Bienvenido ' + resultado.usuario.nombre);
 
-                window.location.href = '/homeaway/Airbnb/views/index.php';
+                window.location.href = 'Index.php';
 
             } else {
 
@@ -174,7 +174,7 @@ async function verificarSesion() {
                 if (resultado.usuario.foto) {
                     iconoUsuario.innerHTML = `
                         <img
-                            src="/homeaway/Airbnb/assets/img/usuarios/${resultado.usuario.foto}"
+                            src="../assets/img/usuarios/${resultado.usuario.foto}"
                             style="
                                 width:32px;
                                 height:32px;
@@ -280,7 +280,7 @@ async function cerrarSesion() {
 
             alert('Sesión cerrada');
 
-            window.location.href = '/homeaway/Airbnb/views/index.php';
+            window.location.href = 'Index.php';
 
         }
 

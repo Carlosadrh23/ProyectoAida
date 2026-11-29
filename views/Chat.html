@@ -56,200 +56,195 @@
 
     <script>
 
-        const params      = new URLSearchParams(window.location.search);
-        const receptorId  = parseInt(params.get('con'));
-        let   usuarioIdYo = null;
-        let   intervalo   = null;
+    const params      = new URLSearchParams(window.location.search);
+    const receptorId  = parseInt(params.get('con'));
+    let   usuarioIdYo = null;
+    let   intervalo   = null;
+    let   ultimoTotal = -1;
+    let   primeraCarga = true;
 
-        if (!receptorId) {
-            document.getElementById('chatMensajes').innerHTML =
-                '<div class="chat-vacio">No se especificó un usuario.</div>';
+    if (!receptorId) {
+        document.getElementById('chatMensajes').innerHTML =
+            '<div class="chat-vacio">No se especificó un usuario.</div>';
+    }
+
+    function autoResize(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+    }
+
+    function handleEnter(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            enviarMensaje();
+        }
+    }
+
+    // Cambio 2: compatible con Safari
+    function formatHora(fechaStr) {
+        const d = new Date(fechaStr.replace(' ', 'T'));
+        return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function iniciales(nombre) {
+        if (!nombre) return '?';
+        return nombre.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
+    }
+
+    // Cambio 3: avatar sin romperse con comillas en el nombre
+    function ponerAvatar(contenedor, foto, nombre) {
+        contenedor.textContent = '';
+        if (foto) {
+            const img = document.createElement('img');
+            img.src = '../assets/img/usuarios/' + foto;
+            img.onerror = () => { contenedor.textContent = iniciales(nombre); };
+            contenedor.appendChild(img);
+        } else {
+            contenedor.textContent = iniciales(nombre);
+        }
+    }
+
+    // Cambio 1: solo redibuja si hay mensajes nuevos
+    function renderMensajes(mensajes, miId, forzar = false) {
+
+        const contenedor = document.getElementById('chatMensajes');
+
+        if (mensajes.length === ultimoTotal && !forzar) return;
+        ultimoTotal = mensajes.length;
+
+        const estabaAbajo =
+            contenedor.scrollHeight - contenedor.scrollTop - contenedor.clientHeight < 80;
+
+        if (mensajes.length === 0) {
+            contenedor.innerHTML =
+                '<div class="chat-vacio">Sé el primero en escribir 👋</div>';
+            return;
         }
 
-        // ==========================================
-        // AUTO-RESIZE TEXTAREA
-        // ==========================================
-        function autoResize(el) {
-            el.style.height = 'auto';
-            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
-        }
+        contenedor.innerHTML = '';
 
-        function handleEnter(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                enviarMensaje();
-            }
-        }
+        mensajes.forEach(m => {
 
-        // ==========================================
-        // FORMATEAR HORA
-        // ==========================================
-        function formatHora(fechaStr) {
-            const d = new Date(fechaStr);
-            return d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-        }
+            const esMio = parseInt(m.emisor_id) === parseInt(miId);
+            const wrap  = document.createElement('div');
+            wrap.className = 'chat-burbuja-wrap' + (esMio ? ' mio' : '');
 
-        // ==========================================
-        // INICIALES
-        // ==========================================
-        function iniciales(nombre) {
-            if (!nombre) return '?';
-            return nombre.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
-        }
+            const av = document.createElement('div');
+            av.className = 'chat-mini-avatar';
+            ponerAvatar(av, m.emisor_foto, m.emisor_nombre);
 
-        // ==========================================
-        // RENDERIZAR MENSAJES
-        // ==========================================
-        function renderMensajes(mensajes, miId) {
+            const col = document.createElement('div');
+            col.style.display       = 'flex';
+            col.style.flexDirection = 'column';
+            col.style.alignItems    = esMio ? 'flex-end' : 'flex-start';
+            col.style.maxWidth      = '65%';
 
-            const contenedor = document.getElementById('chatMensajes');
+            const burbuja = document.createElement('div');
+            burbuja.className   = 'chat-burbuja ' + (esMio ? 'mio' : 'otro');
+            burbuja.textContent = m.mensaje;
 
-            if (mensajes.length === 0) {
-                contenedor.innerHTML =
-                    '<div class="chat-vacio">Sé el primero en escribir 👋</div>';
+            const hora = document.createElement('div');
+            hora.className   = 'chat-burbuja-hora';
+            hora.textContent = formatHora(m.fecha);
+
+            col.appendChild(burbuja);
+            col.appendChild(hora);
+            wrap.appendChild(av);
+            wrap.appendChild(col);
+            contenedor.appendChild(wrap);
+        });
+
+        if (estabaAbajo || forzar) contenedor.scrollTop = contenedor.scrollHeight;
+    }
+
+    async function cargarConversacion(forzar = false) {
+
+        try {
+
+            const res  = await fetch(
+                `../app/MensajeController.php?accion=conversacion&con=${receptorId}`,
+                { credentials: 'include' }
+            );
+
+            const data = await res.json();
+
+            if (!data.success) {
+                if (data.message === 'Debes iniciar sesión') {
+                    window.location.href = 'Login.html';
+                }
                 return;
             }
 
-            contenedor.innerHTML = '';
+            usuarioIdYo = data.usuario_id;
 
-            mensajes.forEach(m => {
+            if (data.otro_usuario) {
 
-                const esMio = parseInt(m.emisor_id) === parseInt(miId);
-                const wrap  = document.createElement('div');
-                wrap.className = 'chat-burbuja-wrap' + (esMio ? ' mio' : '');
+                document.getElementById('headerNombre').textContent =
+                    data.otro_usuario.nombre;
 
-                const av = document.createElement('div');
-                av.className = 'chat-mini-avatar';
-                if (m.emisor_foto) {
-                    av.innerHTML = `<img src="../assets/img/usuarios/${m.emisor_foto}"
-                                        onerror="this.parentElement.textContent='${iniciales(m.emisor_nombre)}'">`;
-                } else {
-                    av.textContent = iniciales(m.emisor_nombre);
-                }
+                document.getElementById('headerSub').textContent =
+                    data.es_anfitrion_el_otro ? 'Anfitrión' : 'Huésped';
 
-                const col = document.createElement('div');
-                col.style.display       = 'flex';
-                col.style.flexDirection = 'column';
-                col.style.alignItems    = esMio ? 'flex-end' : 'flex-start';
-                col.style.maxWidth      = '65%';
+                document.title = `Chat con ${data.otro_usuario.nombre} - HomeAway`;
 
-                const burbuja = document.createElement('div');
-                burbuja.className   = 'chat-burbuja ' + (esMio ? 'mio' : 'otro');
-                burbuja.textContent = m.mensaje;
+                ponerAvatar(
+                    document.getElementById('headerAvatar'),
+                    data.otro_usuario.foto,
+                    data.otro_usuario.nombre
+                );
+            }
 
-                const hora = document.createElement('div');
-                hora.className   = 'chat-burbuja-hora';
-                hora.textContent = formatHora(m.fecha);
+            renderMensajes(data.mensajes, data.usuario_id, forzar || primeraCarga);
+            primeraCarga = false;
 
-                col.appendChild(burbuja);
-                col.appendChild(hora);
-                wrap.appendChild(av);
-                wrap.appendChild(col);
-                contenedor.appendChild(wrap);
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    async function enviarMensaje() {
+
+        const input   = document.getElementById('inputMensaje');
+        const mensaje = input.value.trim();
+
+        if (!mensaje || !receptorId) return;
+
+        input.value        = '';
+        input.style.height = 'auto';
+
+        try {
+
+            const res = await fetch('../app/MensajeController.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ receptor_id: receptorId, mensaje })
             });
 
-            contenedor.scrollTop = contenedor.scrollHeight;
-        }
+            const data = await res.json();
 
-        // ==========================================
-        // CARGAR CONVERSACIÓN
-        // ==========================================
-        async function cargarConversacion() {
-
-            try {
-
-                const res  = await fetch(
-                    `../app/MensajeController.php?accion=conversacion&con=${receptorId}`,
-                    { credentials: 'include' }
-                );
-
-                const data = await res.json();
-
-                if (!data.success) {
-                    if (data.message === 'Debes iniciar sesión') {
-                        window.location.href = 'Login.html';
-                    }
-                    return;
-                }
-
-                usuarioIdYo = data.usuario_id;
-
-                // Header con nombre y rol del otro
-                if (data.otro_usuario) {
-
-                    document.getElementById('headerNombre').textContent =
-                        data.otro_usuario.nombre;
-
-                    document.getElementById('headerSub').textContent =
-                        data.es_anfitrion_el_otro ? 'Anfitrión' : 'Huésped';
-
-                    document.title = `Chat con ${data.otro_usuario.nombre} - HomeAway`;
-
-                    const av = document.getElementById('headerAvatar');
-                    if (data.otro_usuario.foto) {
-                        av.innerHTML = `<img src="../assets/img/usuarios/${data.otro_usuario.foto}"
-                                            onerror="this.parentElement.textContent='${iniciales(data.otro_usuario.nombre)}'">`;
-                    } else {
-                        av.textContent = iniciales(data.otro_usuario.nombre);
-                    }
-                }
-
-                renderMensajes(data.mensajes, data.usuario_id);
-
-            } catch (err) {
-                console.error(err);
+            if (data.success) {
+                cargarConversacion(true);   // baja al final al enviar
+            } else {
+                alert(data.message || 'Error al enviar');
             }
+
+        } catch (err) {
+            console.error(err);
+            alert('Error de conexión');
         }
+    }
 
-        // ==========================================
-        // ENVIAR MENSAJE
-        // ==========================================
-        async function enviarMensaje() {
+    if (receptorId) {
+        cargarConversacion(true);
+        intervalo = setInterval(() => cargarConversacion(false), 5000);
+    }
 
-            const input   = document.getElementById('inputMensaje');
-            const mensaje = input.value.trim();
+    window.addEventListener('beforeunload', () => {
+        if (intervalo) clearInterval(intervalo);
+    });
 
-            if (!mensaje || !receptorId) return;
-
-            input.value        = '';
-            input.style.height = 'auto';
-
-            try {
-
-                const res = await fetch('../app/MensajeController.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify({ receptor_id: receptorId, mensaje })
-                });
-
-                const data = await res.json();
-
-                if (data.success) {
-                    cargarConversacion();
-                } else {
-                    alert(data.message || 'Error al enviar');
-                }
-
-            } catch (err) {
-                console.error(err);
-                alert('Error de conexión');
-            }
-        }
-
-        // ==========================================
-        // INIT
-        // ==========================================
-        if (receptorId) {
-            cargarConversacion();
-            intervalo = setInterval(cargarConversacion, 5000);
-        }
-
-        window.addEventListener('beforeunload', () => {
-            if (intervalo) clearInterval(intervalo);
-        });
-
-    </script>
+</script>
 
 </body>
 </html>
